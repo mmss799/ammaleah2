@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>الرسائل العملية</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#181818">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="الرسائل العملية">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --bg-dark: #181818;
+    --bg-darker: #0e0e0e;
+    --accent: #ff6a3d;
+    --accent-dark: #e5532a;
+    --text-light: #f5f5f5;
+    --text-dim: #b8b8b8;
+    --night-bg: #121212;
+    --night-text: #d8d8d8;
+    --day-bg: #ffffff;
+    --day-text: #1a1a1a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: 'Tahoma', 'Segoe UI', 'Arial', sans-serif;
+    background: var(--day-bg);
+    color: var(--day-text);
+    overscroll-behavior: none;
+  }
+  body.night-mode { background: var(--night-bg); color: var(--night-text); }
+
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+  /* ===== TOP BAR ===== */
+  #topbar {
+    background: var(--bg-darker);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    height: 54px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    z-index: 20;
+  }
+  #topbar .title { font-size: 19px; font-weight: bold; flex: 1; text-align: center; }
+  #topbar button.icon-btn {
+    background: #2a2a2a; border: none; color: #fff; border-radius: 6px;
+    width: 38px; height: 38px; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #topbar button.icon-btn:active { background: var(--accent); }
+  #backBtn { display: none; }
+
+  /* ===== MAIN CONTENT AREA ===== */
+  #content { flex: 1; overflow-y: auto; position: relative; -webkit-overflow-scrolling: touch; }
+  .page { display: none; height: 100%; }
+  .page.active { display: block; }
+
+  /* ===== BOTTOM NAV ===== */
+  #bottomnav {
+    display: flex;
+    background: var(--bg-darker);
+    flex-shrink: 0;
+    border-top: 1px solid #2a2a2a;
+  }
+  #bottomnav .navitem {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; padding: 8px 0; color: #aaa; cursor: pointer;
+    font-size: 12px; gap: 4px; user-select: none;
+  }
+  #bottomnav .navitem .ic { font-size: 22px; }
+  #bottomnav .navitem.active { color: var(--accent); background: rgba(255,106,61,0.08); }
+
+  /* ===== LIST STYLES (books list, authors list, index list) ===== */
+  .list-row {
+    padding: 16px 14px; border-bottom: 1px solid #e8e8e8;
+    font-size: 16px; cursor: pointer; display: flex; align-items: center; gap: 10px;
+    transition: background 0.15s;
+  }
+  body.night-mode .list-row { border-bottom-color: #2a2a2a; }
+  .list-row:active { background: rgba(255,106,61,0.12); }
+  .list-row img.thumb { width: 32px; height: 40px; object-fit: cover; border-radius: 3px; flex-shrink: 0; }
+  .list-row .label { flex: 1; line-height: 1.5; }
+  .list-row .sub { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+
+  .section-header {
+    background: #f0f0f0; color: #555; font-size: 13px; padding: 8px 14px;
+    font-weight: bold; position: sticky; top: 0; z-index: 5;
+  }
+  body.night-mode .section-header { background: #1c1c1c; color: #999; }
+
+  /* ===== READER PAGE ===== */
+  #readerPage { padding: 20px 18px 40px; line-height: 2; }
+  #readerPage h2.section-title {
+    font-size: 22px; color: var(--accent-dark); text-align: center;
+    margin: 0 0 22px; font-weight: bold;
+  }
+  body.night-mode #readerPage h2.section-title { color: var(--accent); }
+  #readerPage .body-text { font-size: 17px; text-align: justify; white-space: pre-wrap; }
+  #readerPage .reader-toolbar {
+    display: flex; justify-content: center; gap: 8px; margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  #readerPage .reader-toolbar button {
+    background: #eee; border: 1px solid #ddd; border-radius: 6px;
+    padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  body.night-mode #readerPage .reader-toolbar button { background: #222; border-color: #333; color: #ccc; }
+  #readerPage .fav-star { color: #ccc; font-size: 22px; cursor: pointer; }
+  #readerPage .fav-star.active { color: gold; }
+
+  /* ===== SEARCH PAGE ===== */
+  #searchPage { padding: 12px; }
+  #searchPage .search-box-row { display: flex; gap: 8px; margin-bottom: 14px; }
+  #searchPage input[type=text] {
+    flex: 1; padding: 11px 14px; border-radius: 8px; border: 1px solid #ccc;
+    font-size: 15px; background: #fff; color: #111;
+  }
+  body.night-mode #searchPage input[type=text] { background: #1e1e1e; border-color: #333; color: #eee; }
+  #searchPage button.search-go {
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    width: 46px; font-size: 18px; cursor: pointer;
+  }
+  #searchResults .result-row { padding: 14px; border-bottom: 1px solid #eee; cursor: pointer; }
+  body.night-mode #searchResults .result-row { border-bottom-color: #2a2a2a; }
+  #searchResults .result-row .rbook { font-size: 12px; color: var(--accent-dark); margin-bottom: 4px; }
+  #searchResults .result-row .rtitle { font-weight: bold; margin-bottom: 4px; }
+  #searchResults .result-row .rsnippet { font-size: 13px; color: var(--text-dim); }
+  #searchResults .result-row mark { background: #ffe9a8; color: #000; border-radius: 2px; }
+  #searchEmpty { text-align: center; color: #999; padding: 40px 20px; font-size: 14px; }
+
+  /* ===== صفحة المقارنة ===== */
+  #comparisonPage { padding: 16px; }
+  #comparisonPage h2 { color: var(--accent-dark); text-align: center; font-size: 18px; }
+  body.night-mode #comparisonPage h2 { color: var(--accent); }
+  #comparisonPage .cmp-empty { text-align: center; color: var(--text-dim); padding: 40px 20px; font-size: 14px; line-height: 1.8; }
+  #comparisonPage select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; margin-bottom: 12px; font-size: 14px; background: #fff; color: #111; }
+  body.night-mode #comparisonPage select { background: #1e1e1e; border-color: #333; color: #eee; }
+  .cmp-author-checks { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .cmp-author-checks label { display: flex; align-items: center; gap: 5px; font-size: 13px; background: #f3f3f3; border-radius: 6px; padding: 6px 10px; }
+  body.night-mode .cmp-author-checks label { background: #222; }
+  .cmp-table { display: flex; flex-direction: column; gap: 14px; }
+  .cmp-card { border: 1px solid #e8e8e8; border-radius: 10px; padding: 14px; }
+  body.night-mode .cmp-card { border-color: #2a2a2a; }
+  .cmp-card .cmp-author { font-weight: bold; color: var(--accent-dark); margin-bottom: 6px; font-size: 14px; }
+  body.night-mode .cmp-card .cmp-author { color: var(--accent); }
+  .cmp-card .cmp-text { font-size: 14px; line-height: 1.9; }
+  .cmp-card .cmp-goto { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--accent-dark); cursor: pointer; text-decoration: underline; }
+  body.night-mode .cmp-card .cmp-goto { color: var(--accent); }
+
+  /* ===== أيقونة "!" بجانب رقم المسألة (مقارنة المراجع) ===== */
+  .ms-cmp-flag {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%; background: #ffb020; color: #2a1c00;
+    font-size: 12px; font-weight: bold; cursor: pointer; margin: 0 4px; vertical-align: middle;
+  }
+  .cmp-accordion {
+    display: none; margin: 10px 0 18px; padding: 12px; border-radius: 8px;
+    background: rgba(255,176,32,0.08); border: 1px solid rgba(255,176,32,0.35);
+  }
+  .cmp-accordion.open { display: block; }
+  .cmp-accordion .cmp-acc-title { font-weight: bold; font-size: 13px; margin-bottom: 8px; color: #a85b00; }
+  body.night-mode .cmp-accordion .cmp-acc-title { color: #ffb020; }
+  .cmp-accordion .cmp-acc-close { display: block; width: 100%; margin-top: 8px; padding: 7px; border: none; border-radius: 6px; background: #ffb020; color: #2a1c00; font-size: 12px; cursor: pointer; }
+
+  /* ===== SETTINGS / TOOLS MODAL ===== */
+  #settingsOverlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  #settingsOverlay.show { display: flex; }
+  #settingsSheet {
+    background: var(--day-bg); color: var(--day-text); width: 100%; max-width: 480px;
+    border-radius: 16px 16px 0 0; padding: 18px 20px 26px; animation: slideUp 0.2s ease;
+  }
+  body.night-mode #settingsSheet { background: #181818; color: #eee; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  #settingsSheet h3 { margin: 0 0 14px; text-align: center; font-size: 16px; color: var(--accent-dark); }
+  .settings-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0; border-bottom: 1px solid #eee;
+  }
+  body.night-mode .settings-row { border-bottom-color: #2a2a2a; }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row .lbl { font-size: 15px; }
+  .font-size-controls, .font-family-controls { display: flex; gap: 6px; }
+  .font-size-controls button, .font-family-controls button {
+    background: #eee; border: 1px solid #ddd; border-radius: 6px;
+    padding: 6px 14px; font-size: 14px; cursor: pointer;
+  }
+  body.night-mode .font-size-controls button, body.night-mode .font-family-controls button {
+    background: #262626; border-color: #333; color: #ddd;
+  }
+  .font-family-controls button.active, .font-size-controls button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .toggle-switch {
+    width: 46px; height: 26px; border-radius: 13px; background: #ccc; position: relative;
+    cursor: pointer; transition: background 0.2s; flex-shrink: 0;
+  }
+  .toggle-switch.on { background: var(--accent); }
+  .toggle-switch .knob {
+    width: 22px; height: 22px; border-radius: 50%; background: #fff; position: absolute;
+    top: 2px; right: 2px; transition: right 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+  .toggle-switch.on .knob { right: 22px; }
+  #closeSettings {
+    display: block; width: 100%; margin-top: 14px; padding: 11px; border: none;
+    border-radius: 8px; background: var(--accent); color: #fff; font-size: 15px; cursor: pointer;
+  }
+
+  /* ===== LOADING ===== */
+  #loadingScreen {
+    position: fixed; inset: 0; background: var(--bg-darker); color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 200; gap: 16px;
+  }
+  #loadingScreen .spinner {
+    width: 42px; height: 42px; border: 4px solid #333; border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loadingScreen .ltext { font-size: 14px; color: #ccc; }
+  #loadingScreen .lprog { font-size: 12px; color: #888; }
+
+  /* Font family classes applied to reader body text */
+  .font-default { font-family: 'Tahoma','Segoe UI',sans-serif; }
+  .font-serif { font-family: 'Times New Roman', 'Amiri', serif; }
+  .font-naskh { font-family: 'Traditional Arabic', 'Arial', serif; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+  .empty-state .ic { font-size: 40px; margin-bottom: 10px; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+  body.night-mode ::-webkit-scrollbar-thumb { background: #333; }
+
+  /* ===== BREADCRUMB BAR (sticky, شريط المسار) ===== */
+  #breadcrumbBar {
+    display: none;
+    background: var(--bg-dark);
+    color: var(--text-dim);
+    font-size: 12px;
+    padding: 8px 14px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  #breadcrumbBar.show { display: block; }
+  #breadcrumbBar .crumb-sep { margin: 0 6px; color: var(--accent); }
+  #breadcrumbBar .crumb-current { color: #fff; font-weight: bold; }
+
+  /* ===== مسألة NUMBER COLORING ===== */
+  .ms-num { color: var(--accent-dark); font-weight: bold; }
+  body.night-mode .ms-num { color: var(--accent); }
+
+  /* مسافة بين المسائل لتسهيل المسح البصري */
+  .masala-block {
+    position: relative;
+    margin-bottom: 26px;
+    padding: 4px 4px 4px 34px;
+    border-radius: 6px;
+    transition: background 0.15s;
+  }
+  .masala-block.touched { background: rgba(255,106,61,0.07); }
+  #readerPage .body-text { line-height: 2.1; }
+
+  /* أدوات المسألة (نسخ / إشارة مرجعية) - مخفية افتراضياً */
+  .masala-tools {
+    position: absolute; top: 2px; left: 0;
+    display: flex; flex-direction: column; gap: 6px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  .masala-block.touched .masala-tools { opacity: 1; pointer-events: auto; }
+  .masala-tools button {
+    width: 28px; height: 28px; border-radius: 50%; border: none;
+    background: var(--accent); color: #fff; font-size: 13px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  }
+  .masala-tools button.bm-active { background: gold; color: #5a4400; }
+
+  /* ===== مصطلحات (Glossary terms) ===== */
+  .gterm {
+    color: var(--accent-dark);
+    border-bottom: 1px dotted var(--accent-dark);
+    cursor: pointer;
+  }
+  body.night-mode .gterm { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* نافذة منبثقة للمعنى */
+  #glossaryOverlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 110;
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  #glossaryOverlay.show { display: flex; }
+  #glossaryCard {
+    background: var(--day-bg); color: var(--day-text); width: 100%; max-width: 420px;
+    border-radius: 14px; padding: 20px; max-height: 70vh; overflow-y: auto;
+    animation: slideUp 0.2s ease;
+  }
+  body.night-mode #glossaryCard { background: #181818; color: #eee; }
+  #glossaryCard h4 { margin: 0 0 12px; color: var(--accent-dark); font-size: 18px; }
+  body.night-mode #glossaryCard h4 { color: var(--accent); }
+  #glossaryCard .gdef { margin-bottom: 14px; line-height: 1.9; font-size: 15px; }
+  #glossaryCard .gdef .gsrc { display: block; font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+  #glossaryCard .gclose {
+    display: block; width: 100%; margin-top: 8px; padding: 10px; border: none;
+    border-radius: 8px; background: var(--accent); color: #fff; font-size: 14px; cursor: pointer;
+  }
+
+  /* ===== تمييز نتيجة البحث مؤقتاً ===== */
+  .search-flash { background: #ffd24d; color: #000; border-radius: 2px; transition: background-color 2s ease, color 2s ease; }
+  .search-flash.fade-out { background: transparent; color: inherit; }
+
+  /* ===== فلترة البحث ===== */
+  #searchFilterToggle {
+    background: none; border: 1px solid #ccc; border-radius: 8px; color: var(--day-text);
+    font-size: 13px; padding: 8px 12px; cursor: pointer; margin-bottom: 10px; width: 100%; text-align: center;
+  }
+  body.night-mode #searchFilterToggle { border-color: #333; color: #eee; }
+  #searchFilterPanel { display: none; margin-bottom: 14px; border: 1px solid #e8e8e8; border-radius: 8px; padding: 10px; max-height: 260px; overflow-y: auto; }
+  #searchFilterPanel.show { display: block; }
+  body.night-mode #searchFilterPanel { border-color: #2a2a2a; }
+  .filter-author-group { margin-bottom: 6px; }
+  .filter-author-row { display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 14px; padding: 4px 0; cursor: pointer; }
+  .filter-book-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0 3px 22px; color: var(--text-dim); }
+  .filter-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .filter-actions button { flex: 1; padding: 7px; border-radius: 6px; border: 1px solid #ccc; background: #f3f3f3; font-size: 12px; cursor: pointer; }
+  body.night-mode .filter-actions button { background: #222; border-color: #333; color: #ddd; }
+
+  /* ===== الهيكلة الهرمية: قائمة المراجع / كتب المرجع ===== */
+  .ref-row .label small { display: block; font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .reorder-btns { display: flex; flex-direction: column; gap: 3px; }
+  .reorder-btns button {
+    width: 26px; height: 22px; border: 1px solid #ddd; background: #f3f3f3; border-radius: 4px;
+    font-size: 11px; cursor: pointer; color: #555;
+  }
+  .reorder-btns button:disabled { opacity: 0.3; cursor: default; }
+  body.night-mode .reorder-btns button { background: #222; border-color: #333; color: #ccc; }
+
+  /* ===== رابط الفتاوى الرقمية / روابط خاصة بمرجع ===== */
+  .ref-link-row {
+    display: flex; align-items: center; gap: 10px; padding: 14px;
+    background: rgba(255,106,61,0.08); border-radius: 8px; margin: 10px 14px;
+    text-decoration: none; color: var(--accent-dark); font-weight: bold; font-size: 15px;
+  }
+  body.night-mode .ref-link-row { color: var(--accent); }
+
+</style>
+</head>
+<body>
+
+<div id="loadingScreen">
+  <div class="spinner"></div>
+  <div class="ltext">جاري تحميل قاعدة المسائل...</div>
+  <div class="lprog" id="loadProgress"></div>
+</div>
+
+<div id="app" style="display:none;">
+  <div id="topbar">
+    <button class="icon-btn" id="backBtn" onclick="goBack()">›</button>
+    <div class="title" id="pageTitle">المحتويات</div>
+    <button class="icon-btn" id="toolsBtn" onclick="openSettings()">⚙</button>
+  </div>
+  <div id="breadcrumbBar"></div>
+
+  <div id="content">
+    <!-- المحتويات: قائمة المراجع (المستوى الأول) -->
+    <div class="page active" id="booksPage"></div>
+
+    <!-- كتب مرجع معين (المستوى الثاني) -->
+    <div class="page" id="authorBooksPage"></div>
+
+    <!-- فهرس كتاب معين -->
+    <div class="page" id="indexPage"></div>
+
+    <!-- قارئ المسألة -->
+    <div class="page" id="readerPage"></div>
+
+    <!-- البحث -->
+    <div class="page" id="searchPage">
+      <div class="search-box-row">
+        <input type="text" id="searchInput" placeholder="ابحث عن كلمة أو مسألة..." onkeydown="if(event.key==='Enter') doSearch();">
+        <button class="search-go" onclick="doSearch()">🔍</button>
+      </div>
+      <button id="searchFilterToggle" onclick="toggleSearchFilterPanel()">تصفية النتائج (مراجع / كتب) ▾</button>
+      <div id="searchFilterPanel"></div>
+      <div id="searchResults"></div>
+    </div>
+
+    <!-- المفضلة -->
+    <div class="page" id="favoritesPage"></div>
+
+    <!-- المقارنة -->
+    <div class="page" id="comparisonPage"></div>
+  </div>
+
+  <div id="bottomnav">
+    <div class="navitem active" data-page="books" onclick="showTab('books')">
+      <div class="ic">📚</div><div>الرسائل</div>
+    </div>
+    <div class="navitem" data-page="search" onclick="showTab('search')">
+      <div class="ic">🔍</div><div>البحث</div>
+    </div>
+    <div class="navitem" data-page="favorites" onclick="showTab('favorites')">
+      <div class="ic">⭐</div><div>المفضلة</div>
+    </div>
+    <div class="navitem" data-page="comparison" onclick="showTab('comparison')">
+      <div class="ic">⚖️</div><div>المقارنة</div>
+    </div>
+  </div>
+</div>
+
+<div id="glossaryOverlay" onclick="if(event.target===this) closeGlossaryPopup()">
+  <div id="glossaryCard"></div>
+</div>
+
+
+<div id="settingsOverlay" onclick="if(event.target===this) closeSettings()">
+  <div id="settingsSheet">
+    <h3>الإعدادات</h3>
+    <div class="settings-row">
+      <span class="lbl">حجم الخط</span>
+      <div class="font-size-controls">
+        <button onclick="changeFontSize(-1)">A-</button>
+        <button onclick="changeFontSize(1)">A+</button>
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="lbl">نوع الخط</span>
+      <div class="font-family-controls" id="fontFamilyControls">
+        <button data-font="font-default" onclick="setFontFamily('font-default')">عادي</button>
+        <button data-font="font-naskh" onclick="setFontFamily('font-naskh')">نسخ</button>
+        <button data-font="font-serif" onclick="setFontFamily('font-serif')">تقليدي</button>
+      </div>
+    </div>
+    <div class="settings-row">
+      <span class="lbl">القراءة الليلية</span>
+      <div class="toggle-switch" id="nightToggle" onclick="toggleNight()"><div class="knob"></div></div>
+    </div>
+    <button id="closeSettings" onclick="closeSettings()">إغلاق</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('service-worker.js').catch(err => {
+        console.error('فشل تسجيل Service Worker:', err);
+      });
+    });
+  }
+</script>
+</body>
+</html>
